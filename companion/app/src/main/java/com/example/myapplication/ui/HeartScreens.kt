@@ -4,7 +4,9 @@ import android.animation.ValueAnimator
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -20,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,9 +34,9 @@ import com.example.myapplication.ui.theme.HeartColors
 
 @Composable
 fun HeartMark(modifier: Modifier = Modifier) {
-    Box(modifier.size(36.dp).background(HeartColors.surface2, CircleShape), contentAlignment = Alignment.Center) {
+    Box(modifier.size(36.dp).background(HeartColors.accent, CircleShape), contentAlignment = Alignment.Center) {
         Icon(Icons.Outlined.FavoriteBorder, contentDescription = null,
-            modifier = Modifier.size(21.dp), tint = HeartColors.accent)
+            modifier = Modifier.size(18.dp), tint = HeartColors.onAccent)
     }
 }
 
@@ -82,17 +85,18 @@ private fun BpmValue(value: Int?, fresh: Boolean) {
 
 @Composable
 fun ConnectionLabel(text: String, active: Boolean, modifier: Modifier = Modifier) {
+    val dotColor by animateColorAsState(if (active) HeartColors.accent else HeartColors.dim,
+        tween(300, easing = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)), label = "conn-dot")
     Row(modifier, verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        Box(Modifier.size(7.dp).background(if (active) HeartColors.accent else HeartColors.dim, CircleShape))
-        Text(text, style = MaterialTheme.typography.labelMedium,
-            color = if (active) HeartColors.accentInk else HeartColors.muted)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(7.dp).background(dotColor, CircleShape))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = HeartColors.muted)
     }
 }
 
 @Composable
 fun PageHeading(title: String, description: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, style = MaterialTheme.typography.headlineMedium)
         Text(description, style = MaterialTheme.typography.bodyMedium, color = HeartColors.muted)
     }
@@ -100,12 +104,17 @@ fun PageHeading(title: String, description: String) {
 
 @Composable
 fun SignInPrompt(onSignIn: () -> Unit) {
+    val view = LocalView.current
     Surface(color = HeartColors.surface2, shape = RoundedCornerShape(16.dp)) {
-        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(Modifier.size(40.dp).background(HeartColors.accent.copy(alpha = 0.1f),
+                RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.AccountCircle, null, Modifier.size(22.dp), tint = HeartColors.accent)
+            }
             Text("Keep your readings together", style = MaterialTheme.typography.titleMedium)
             Text("Live viewing works without an account. Sign in to save and import recordings.",
                 style = MaterialTheme.typography.bodyMedium, color = HeartColors.muted)
-            TextButton(onClick = onSignIn) { Text("Sign in") }
+            TextButton(onClick = { view.performHaptic(HapticStyle.LIGHT); onSignIn() }) { Text("Sign in \u2192") }
         }
     }
 }
@@ -117,39 +126,44 @@ fun HomeContent(
 ) {
     val displayNow = maxOf(now, System.currentTimeMillis())
     val fresh = monitor.isFresh(displayNow)
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Your heartbeat.", style = MaterialTheme.typography.headlineMedium)
-            ConnectionLabel(if (preview) "Sample data" else if (monitor.connected) "Connected" else "Not connected",
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Your heartbeat", style = MaterialTheme.typography.headlineMedium)
+            ConnectionLabel(
+                if (preview) "Sample data"
+                else if (monitor.connected) "${device?.model ?: "Watch"} connected"
+                else "No device connected",
                 monitor.connected)
         }
-        Text(if (preview) "Design preview. No watch or server is connected."
-            else "Take a reading when you are ready.",
-            color = HeartColors.muted, style = MaterialTheme.typography.bodyMedium)
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            HeartArtwork(monitor.active && monitor.connected, monitor.bpm ?: 72, Modifier.fillMaxWidth().height(214.dp))
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                BpmValue(monitor.bpm, fresh)
-                Text("BPM", Modifier.padding(bottom = 14.dp), style = MaterialTheme.typography.titleSmall,
-                    color = HeartColors.muted)
+        Surface(color = HeartColors.surface.copy(alpha = 0.95f), shape = RoundedCornerShape(20.dp),
+            shadowElevation = 4.dp) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                HeartArtwork(monitor.active && monitor.connected, monitor.bpm ?: 72, Modifier.fillMaxWidth(.55f).height(180.dp))
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    BpmValue(monitor.bpm, fresh)
+                    Text("BPM", Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.titleSmall,
+                        color = HeartColors.muted)
+                }
+                Text(if (preview) "Sample measurement" else monitor.message,
+                    color = if (monitor.active) HeartColors.accent else HeartColors.muted,
+                    style = MaterialTheme.typography.bodySmall)
+                if (monitor.bpm != null) Text(if (fresh) "Measured just now" else
+                    "Last reading \u00b7 ${((displayNow - monitor.lastAt).coerceAtLeast(0) / 1000)}s ago",
+                    color = HeartColors.dim, style = MaterialTheme.typography.labelSmall)
             }
-            Text(if (preview) "Sample measurement" else monitor.message,
-                color = if (monitor.active) HeartColors.accentInk else HeartColors.muted,
-                style = MaterialTheme.typography.bodyMedium)
-            if (monitor.bpm != null) Text(if (fresh) "Measured just now" else
-                "Last reading \u00b7 ${((displayNow - monitor.lastAt).coerceAtLeast(0) / 1000)}s ago",
-                color = HeartColors.dim, style = MaterialTheme.typography.bodySmall)
         }
-        Surface(color = HeartColors.surface, shape = RoundedCornerShape(16.dp)) {
+        Surface(color = HeartColors.surface, shape = RoundedCornerShape(16.dp),
+            shadowElevation = 4.dp) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(HeartColors.surface2),
+                Box(Modifier.size(44.dp).background(HeartColors.accent.copy(alpha = 0.1f), RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.Watch, null, tint = HeartColors.accentInk)
+                    Icon(Icons.Outlined.Watch, null, tint = HeartColors.accent)
                 }
                 Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(device?.model ?: "Your watch", style = MaterialTheme.typography.titleSmall)
                     Text(if (monitor.connected) device?.battery?.let { "$it% battery" } ?: "Bluetooth connected"
                         else "Choose a supported wearable", color = HeartColors.muted,
@@ -158,15 +172,18 @@ fun HomeContent(
                 TextButton(onClick = onDevices) { Text(if (monitor.connected) "Manage" else "Connect") }
             }
         }
-        HeartButton(when {
-            collection.active -> "Stop recording"
-            monitor.active -> "Stop reading"
-            monitor.connected -> "Read heart rate"
-            else -> "Connect a watch"
-        }, if (monitor.connected || monitor.active || collection.active) onRead else onDevices,
-            modifier = Modifier.fillMaxWidth())
-        if (monitor.connected && !collection.active) OutlinedButton(onClick = onSave,
-            modifier = Modifier.fillMaxWidth(), enabled = !monitor.active) { Text("Save a recording") }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            HeartButton(when {
+                collection.active -> "Stop recording"
+                monitor.active -> "Stop reading"
+                monitor.connected -> "Read heart rate"
+                else -> "Connect a watch"
+            }, if (monitor.connected || monitor.active || collection.active) onRead else onDevices,
+                modifier = Modifier.fillMaxWidth())
+            if (monitor.connected && !collection.active) OutlinedButton(onClick = onSave,
+                modifier = Modifier.fillMaxWidth().height(54.dp), enabled = !monitor.active,
+                shape = RoundedCornerShape(14.dp)) { Text("Save a recording") }
+        }
         Text(if (collection.active) "${collection.captured} captured \u00b7 ${collection.sent} uploaded"
             else "A normal read stops after a result. Recording keeps the sensor on until you stop.",
             style = MaterialTheme.typography.bodySmall, color = HeartColors.dim)
@@ -177,9 +194,10 @@ fun HomeContent(
 
 @Composable
 fun ThemeToggle(darkTheme: Boolean, onToggle: () -> Unit) {
-    IconButton(onClick = onToggle) {
+    val view = LocalView.current
+    IconButton(onClick = { view.performHaptic(HapticStyle.LIGHT); onToggle() }) {
         Icon(if (darkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
             contentDescription = if (darkTheme) "Switch to light mode" else "Switch to dark mode",
-            tint = HeartColors.ink)
+            modifier = Modifier.size(22.dp), tint = HeartColors.muted)
     }
 }

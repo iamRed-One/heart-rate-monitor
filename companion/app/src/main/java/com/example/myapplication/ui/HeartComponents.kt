@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -32,23 +33,29 @@ fun HeartButton(
     loading: Boolean = false,
 ) {
     val n = HeartColors
-    val background = if (!enabled && !loading) n.accent.copy(alpha = 0.4f) else n.accent
+    val background = if (!enabled && !loading) n.accent.copy(alpha = 0.35f) else n.accent
     val source = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(14.dp)
-    Box(
-        modifier.height(48.dp).pressScale(source, 0.96f).clip(shape).background(background)
-            .border(1.dp, Color.Transparent, shape)
-            .clickable(interactionSource = source, indication = null, enabled = enabled && !loading,
-                role = Role.Button, onClick = onClick)
-            .semantics { if (loading) stateDescription = "In progress" }
-            .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center,
+    Surface(
+        modifier = modifier,
+        shape = shape,
+        color = background,
+        shadowElevation = if (enabled) 4.dp else 0.dp,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (loading) CircularProgressIndicator(Modifier.size(14.dp), color = n.onAccent,
-                strokeWidth = 2.dp, trackColor = n.onAccent.copy(alpha = 0.2f))
-            Text(text, style = labelTextStyle(14.sp, 0f), color = n.onAccent,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(
+            Modifier.height(54.dp).pressScale(source, 0.97f)
+                .clickable(interactionSource = source, indication = null, enabled = enabled && !loading,
+                    role = Role.Button, onClick = onClick)
+                .semantics { if (loading) stateDescription = "In progress" }
+                .padding(horizontal = 20.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (loading) CircularProgressIndicator(Modifier.size(14.dp), color = n.onAccent,
+                    strokeWidth = 2.dp, trackColor = n.onAccent.copy(alpha = 0.2f))
+                Text(text, style = labelTextStyle(15.sp, 0f), color = n.onAccent,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

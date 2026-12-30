@@ -9,6 +9,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -23,11 +27,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -88,6 +95,7 @@ class MainActivity : ComponentActivity() {
     private fun HeartApp(previewMode: Boolean, initialScreen: String, darkTheme: Boolean, onToggleTheme: () -> Unit) {
         val engine = remember { if (previewMode) null else (application as SpikeApp).engine }
         val scope = rememberCoroutineScope()
+        val hapticView = LocalView.current
         val account by HeartApi.account.collectAsState()
         val restoring by HeartApi.restoring.collectAsState()
         val collection = engine?.collector?.state?.collectAsState()?.value ?: CollectionState()
@@ -212,44 +220,60 @@ class MainActivity : ComponentActivity() {
         val icons = listOf(Icons.Outlined.Home, Icons.Outlined.Watch, Icons.Outlined.Timeline, Icons.Outlined.FolderOpen)
         val selectedIcons = listOf(Icons.Filled.Home, Icons.Filled.Watch, Icons.Filled.Timeline, Icons.Filled.FolderOpen)
         Scaffold(containerColor = HeartColors.bg, topBar = {
-            Column(Modifier.background(HeartColors.bg).statusBarsPadding()) {
-                Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    HeartMark(); Spacer(Modifier.width(10.dp))
-                    Text("HeaRt", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    ThemeToggle(darkTheme, onToggleTheme)
-                    if (restoring && !previewMode) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    else if (account.id.isEmpty() || previewMode) IconButton(onClick = { showAccount = true }) {
-                        Icon(Icons.Outlined.AccountCircle, "Account", tint = HeartColors.ink)
-                    } else TextButton(onClick = {
-                        engine?.collector?.stop()
-                        scope.launch { try { HeartApi.signOut() } catch (error: Exception) { message = error.friendly() } }
-                    }) { Text("Sign out") }
+            Column(Modifier.background(Color.Transparent).statusBarsPadding().padding(horizontal = 14.dp, vertical = 6.dp)) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(26.dp),
+                    color = HeartColors.surface.copy(alpha = 0.82f),
+                    shadowElevation = 8.dp,
+                    tonalElevation = 0.dp,
+                ) {
+                    Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        HeartMark(); Spacer(Modifier.width(10.dp))
+                        Text("HeaRt", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                        ThemeToggle(darkTheme, onToggleTheme)
+                        if (restoring && !previewMode) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        else if (account.id.isEmpty() || previewMode) IconButton(onClick = {
+                            hapticView.performHaptic(HapticStyle.LIGHT); showAccount = true
+                        }) {
+                            Icon(Icons.Outlined.AccountCircle, "Account", tint = HeartColors.muted)
+                        } else TextButton(onClick = {
+                            hapticView.performHaptic(HapticStyle.CONFIRM)
+                            engine?.collector?.stop()
+                            scope.launch { try { HeartApi.signOut() } catch (error: Exception) { message = error.friendly() } }
+                        }) { Text("Sign out") }
+                    }
                 }
                 if (previewMode) Text("Design preview \u00b7 sample data",
-                    Modifier.fillMaxWidth().background(HeartColors.surface2).padding(horizontal = 20.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.labelMedium, color = HeartColors.accentInk)
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.labelSmall, color = HeartColors.accent)
             }
         }, bottomBar = {
-            Surface(color = HeartColors.bg) {
-                Column {
-                    Hairline()
-                    Row(Modifier.fillMaxWidth().navigationBarsPadding()) {
+            Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp)) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(28.dp),
+                    color = HeartColors.surface.copy(alpha = 0.82f),
+                    shadowElevation = 8.dp,
+                    tonalElevation = 0.dp,
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
                         labels.forEachIndexed { index, text ->
                             Tab(selected = page == index,
-                                onClick = { page = index; selected = null; rows = emptyList() },
-                                modifier = Modifier.weight(1f),
-                                selectedContentColor = HeartColors.accentInk,
+                                onClick = { hapticView.performHaptic(HapticStyle.LIGHT); page = index; selected = null; rows = emptyList() },
+                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(20.dp)),
+                                selectedContentColor = HeartColors.accent,
                                 unselectedContentColor = HeartColors.muted,
                                 icon = { Icon(if (page == index) selectedIcons[index] else icons[index],
                                     contentDescription = null, modifier = Modifier.size(22.dp)) },
-                                text = { Text(text, style = MaterialTheme.typography.labelMedium) })
+                                text = { Text(text, style = MaterialTheme.typography.labelSmall) })
                         }
                     }
                 }
             }
         }) { insets ->
             LazyColumn(Modifier.fillMaxSize().padding(insets), contentPadding = PaddingValues(20.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (message.isNotEmpty()) item { Text(message, style = MaterialTheme.typography.bodyMedium, color = HeartColors.accentInk) }
                 if (working) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 when (page) {
@@ -277,44 +301,62 @@ class MainActivity : ComponentActivity() {
                     }
                     1 -> {
                         item { PageHeading("Your devices", "Connect your watch, then choose Read heart rate.") }
-                        item { HeartButton(if (scanning) "Finding devices..." else "Find nearby devices", ::scan,
+                        item { HeartButton(if (scanning) "Finding devices\u2026" else "Find nearby devices", ::scan,
                             Modifier.fillMaxWidth(), enabled = !scanning && !collection.active) }
                         devices.forEach { device -> item {
                             val state = if (previewMode) LinkState.READY else when (device.kind) {
                                 DeviceKind.WATCH -> watch; DeviceKind.RING -> ring; else -> standard
                             }
-                            Surface(shape = RoundedCornerShape(16.dp), color = HeartColors.surface) {
-                                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Surface(shape = RoundedCornerShape(16.dp), color = HeartColors.surface,
+                                shadowElevation = 4.dp) {
+                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Outlined.Watch, null, tint = HeartColors.accent)
+                                        Box(Modifier.size(44.dp)
+                                            .background(HeartColors.accent.copy(alpha = 0.1f), RoundedCornerShape(12.dp)),
+                                            contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Outlined.Watch, null, Modifier.size(20.dp), tint = HeartColors.accent)
+                                        }
                                         Spacer(Modifier.width(12.dp))
-                                        Column(Modifier.weight(1f)) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text(device.model, style = MaterialTheme.typography.titleMedium)
                                             Text(device.battery?.let { "$it% battery" } ?: "Battery unavailable",
                                                 style = MaterialTheme.typography.bodySmall, color = HeartColors.muted)
                                         }
                                     }
-                                    ConnectionLabel(if (previewMode) "Sample connection" else state.name.lowercase()
+                                    ConnectionLabel(if (previewMode) "Sample" else state.name.lowercase()
                                         .replaceFirstChar { it.uppercase() }, state == LinkState.READY)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        OutlinedButton(onClick = { localAction { engine!!.reconnect(device.kind) } }, enabled = !collection.active) { Text("Reconnect") }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        OutlinedButton(onClick = { localAction { engine!!.reconnect(device.kind) } },
+                                            enabled = !collection.active, shape = RoundedCornerShape(10.dp)) { Text("Reconnect") }
                                         TextButton(onClick = { localAction { engine!!.disconnect(device.kind) } }) { Text("Disconnect") }
                                     }
                                 }
                             }
                         } }
-                        if (scans.isNotEmpty()) item { Text("Nearby", style = MaterialTheme.typography.titleMedium) }
+                        if (scans.isNotEmpty()) item { Spacer(Modifier.height(4.dp)); Text("Nearby", style = MaterialTheme.typography.titleMedium) }
                         scans.forEach { result -> item {
-                            ListItem(headlineContent = { Text(result.name) },
-                                supportingContent = { Text("${result.kind.name.lowercase()} \u00b7 ${result.rssi} dBm") },
-                                colors = ListItemDefaults.colors(containerColor = HeartColors.surface),
-                                trailingContent = { TextButton(onClick = { localAction { engine!!.connect(result) } },
-                                    enabled = !collection.active) { Text("Connect") } })
+                            Surface(shape = RoundedCornerShape(16.dp), color = HeartColors.surface,
+                                shadowElevation = 3.dp) {
+                                ListItem(headlineContent = { Text(result.name) },
+                                    supportingContent = { Text("${result.kind.name.lowercase()} \u00b7 ${result.rssi} dBm",
+                                        style = MaterialTheme.typography.bodySmall, color = HeartColors.muted) },
+                                    colors = ListItemDefaults.colors(containerColor = HeartColors.surface),
+                                    trailingContent = { TextButton(onClick = { localAction { engine!!.connect(result) } },
+                                        enabled = !collection.active) { Text("Connect") } })
+                            }
                         } }
                         if (devices.isEmpty() && scans.isEmpty() && !scanning) item {
-                            Text("No watch connected yet. Keep it nearby with Bluetooth enabled.", color = HeartColors.muted)
+                            Surface(color = HeartColors.surface2, shape = RoundedCornerShape(14.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(Icons.Outlined.Watch, null, Modifier.size(32.dp), tint = HeartColors.dim)
+                                    Text("No watch connected yet", style = MaterialTheme.typography.titleSmall)
+                                    Text("Keep it nearby with Bluetooth enabled.", color = HeartColors.muted,
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
                         }
-                        item { Text("Supports ET488, Q520 and sensors using the standard Bluetooth Heart Rate service. Other watches need a compatible adapter.",
+                        item { Text("Supports ET488, Q520 and sensors using the standard Bluetooth Heart Rate service.",
                             color = HeartColors.dim, style = MaterialTheme.typography.bodySmall) }
                     }
                     2 -> {
@@ -322,59 +364,91 @@ class MainActivity : ComponentActivity() {
                         if (account.id.isEmpty() && !previewMode) item { SignInPrompt { showAccount = true } }
                         else {
                             item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { selected = null; loadRecordings() }, enabled = !working) {
-                                    Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Refresh")
+                                OutlinedButton(onClick = { selected = null; loadRecordings() }, enabled = !working,
+                                    shape = RoundedCornerShape(10.dp)) {
+                                    Icon(Icons.Outlined.Refresh, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Refresh")
                                 }
                                 TextButton(onClick = { localAction { engine!!.collector.retry() } }) { Text("Retry upload") }
                             } }
                             if (selected == null) {
-                                if (records.isEmpty() && !working) item { Text("No recordings yet. Save a live session or import a CSV.", color = HeartColors.muted) }
+                                if (records.isEmpty() && !working) item {
+                                    Surface(color = HeartColors.surface2, shape = RoundedCornerShape(14.dp)) {
+                                        Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Icon(Icons.Outlined.Timeline, null, Modifier.size(32.dp), tint = HeartColors.dim)
+                                            Text("No recordings yet", style = MaterialTheme.typography.titleSmall)
+                                            Text("Save a live session or import a CSV.", color = HeartColors.muted,
+                                                style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
                                 records.forEach { record -> item {
-                                    Surface(shape = RoundedCornerShape(16.dp), color = HeartColors.surface) {
-                                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            Text(record.getString("label"), style = MaterialTheme.typography.titleMedium)
-                                            Text("${record.getInt("count")} readings \u00b7 ${record.getString("source_type")}",
-                                                color = HeartColors.muted, style = MaterialTheme.typography.bodyMedium)
-                                            Text("Average ${record.optString("average_bpm", "\u2014")} BPM", color = HeartColors.accentInk,
-                                                style = MaterialTheme.typography.bodyMedium)
-                                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Surface(shape = RoundedCornerShape(16.dp), color = HeartColors.surface,
+                                        shadowElevation = 4.dp) {
+                                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                    Text(record.getString("label"), style = MaterialTheme.typography.titleMedium)
+                                                    Text("${record.getInt("count")} readings \u00b7 ${record.getString("source_type")}",
+                                                        color = HeartColors.muted, style = MaterialTheme.typography.bodySmall)
+                                                }
+                                                Surface(color = HeartColors.surface2, shape = RoundedCornerShape(8.dp)) {
+                                                    Text("${record.optString("average_bpm", "\u2014")} BPM",
+                                                        Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                        color = HeartColors.accent, style = MaterialTheme.typography.titleSmall)
+                                                }
+                                            }
+                                            Hairline()
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 TextButton(onClick = { loadRows(record.getString("id")) }) { Text("View readings") }
                                                 TextButton(onClick = { if (previewMode) message = "Sample recordings cannot be deleted."
-                                                    else confirmDelete = record }) { Text("Delete") }
+                                                    else confirmDelete = record }) { Text("Delete", color = HeartColors.coralInk) }
                                             }
                                         }
                                     }
                                 } }
                             } else {
                                 item { TextButton(onClick = { selected = null; rows = emptyList(); cursor = null }) {
-                                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Back to recordings")
+                                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Back to recordings")
                                 } }
-                                item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Captured (UTC)", style = MaterialTheme.typography.labelMedium, color = HeartColors.muted)
-                                    Text("Heart rate", style = MaterialTheme.typography.labelMedium, color = HeartColors.muted)
-                                }; Hairline() }
+                                item { Surface(color = HeartColors.surface2, shape = RoundedCornerShape(10.dp)) {
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("Captured (UTC)", style = MaterialTheme.typography.labelMedium, color = HeartColors.muted)
+                                        Text("Heart rate", style = MaterialTheme.typography.labelMedium, color = HeartColors.muted)
+                                    }
+                                } }
                                 rows.forEach { row -> item {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text(row.getString("timestamp").replace('T', ' ').take(19), style = MaterialTheme.typography.bodySmall)
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(row.getString("timestamp").replace('T', ' ').take(19), style = MaterialTheme.typography.bodySmall,
+                                            color = HeartColors.muted)
                                         Text("${row.getInt("heart_rate")} BPM", style = MaterialTheme.typography.titleSmall)
-                                    }; Spacer(Modifier.height(10.dp)); Hairline()
+                                    }; Hairline()
                                 } }
-                                if (cursor != null) item { OutlinedButton(onClick = { loadRows(selected!!, cursor) }, enabled = !working) { Text("Load more") } }
+                                if (cursor != null) item { OutlinedButton(onClick = { loadRows(selected!!, cursor) }, enabled = !working,
+                                    shape = RoundedCornerShape(10.dp)) { Text("Load more") } }
                             }
                         }
                     }
                     3 -> {
                         item { PageHeading("Bring your data", "Import a CSV or export readings saved on this phone.") }
-                        item { Surface(shape = RoundedCornerShape(16.dp), color = HeartColors.surface) {
+                        item { Surface(shape = RoundedCornerShape(16.dp), color = HeartColors.surface,
+                            shadowElevation = 4.dp) {
                             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                Icon(Icons.Outlined.UploadFile, null, Modifier.size(32.dp), tint = HeartColors.accent)
+                                Box(Modifier.size(44.dp).background(HeartColors.accent.copy(alpha = 0.1f), RoundedCornerShape(12.dp)),
+                                    contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Outlined.UploadFile, null, Modifier.size(22.dp), tint = HeartColors.accent)
+                                }
                                 Text("Import a recording", style = MaterialTheme.typography.titleMedium)
                                 Text("Choose your file, review the readings, then save.", color = HeartColors.muted, style = MaterialTheme.typography.bodyMedium)
                                 OutlinedButton(onClick = { picker.launch(arrayOf("text/*", "application/octet-stream")) },
-                                    enabled = !working, modifier = Modifier.fillMaxWidth()) { Text(if (file == null) "Choose CSV file" else "Choose another CSV") }
+                                    enabled = !working, modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(10.dp)) { Text(if (file == null) "Choose CSV file" else "Choose another CSV") }
                             }
                         } }
-                        item { OutlinedTextField(label, { label = it.take(100) }, label = { Text("Recording name") }, modifier = Modifier.fillMaxWidth(), singleLine = true) }
+                        item { OutlinedTextField(label, { label = it.take(100) }, label = { Text("Recording name") },
+                            modifier = Modifier.fillMaxWidth(), singleLine = true,
+                            shape = RoundedCornerShape(10.dp)) }
                         item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             FilterChip(selected = !synthetic, onClick = { synthetic = false }, label = { Text("Recorded") })
                             FilterChip(selected = synthetic, onClick = { synthetic = true }, label = { Text("Synthetic") })
@@ -390,14 +464,15 @@ class MainActivity : ComponentActivity() {
                                 finally { working = false }
                             }
                         }, Modifier.fillMaxWidth(), enabled = (file != null || previewMode) && label.isNotBlank() && !working) }
-                        item { Text("Accepts timestamp,heart_rate CSV and compatible Vigil heart-rate exports. Up to 5 MiB and 10,000 rows. Keep full exports for their extra provenance.",
+                        item { Text("Accepts timestamp,heart_rate CSV and compatible Vigil heart-rate exports. Up to 5 MiB and 10,000 rows.",
                             color = HeartColors.dim, style = MaterialTheme.typography.bodySmall) }
-                        item { Hairline() }
+                        item { Spacer(Modifier.height(4.dp)); Hairline() }
                         item { Text("Export from this phone", style = MaterialTheme.typography.titleMedium) }
                         item { OutlinedButton(onClick = {
                             if (previewMode) message = "Design preview: no local readings to export."
                             else if (account.id.isEmpty()) showAccount = true else export.launch("HeaRt-readings.csv")
-                        }, modifier = Modifier.fillMaxWidth(), enabled = !working) {
+                        }, modifier = Modifier.fillMaxWidth().height(52.dp), enabled = !working,
+                            shape = RoundedCornerShape(12.dp)) {
                             Icon(Icons.Outlined.FileDownload, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Export local readings")
                         } }
                         if (account.id.isEmpty() && !previewMode) item { SignInPrompt { showAccount = true } }
@@ -406,18 +481,28 @@ class MainActivity : ComponentActivity() {
                 item { Spacer(Modifier.height(4.dp)) }
             }
         }
-        confirmDelete?.let { record -> AlertDialog(onDismissRequest = { confirmDelete = null },
-            title = { Text("Delete recording?") }, text = { Text("Delete ${record.getString("label")} and all its readings? This cannot be undone.") },
-            confirmButton = { TextButton(onClick = { scope.launch {
-                try { HeartApi.call("/recordings/" + record.getString("id"), "DELETE"); confirmDelete = null; loadRecordings() }
-                catch (error: Exception) { message = error.friendly() }
-            } }) { Text("Delete") } }, dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Keep recording") } }) }
-        importPreview?.let { data -> AlertDialog(onDismissRequest = ::discardImport,
+        confirmDelete?.let { record -> AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            shape = RoundedCornerShape(20.dp),
+            title = { Text("Delete recording?") },
+            text = { Text("Delete ${record.getString("label")} and all its readings? This cannot be undone.",
+                color = HeartColors.muted) },
+            confirmButton = { TextButton(onClick = {
+                hapticView.performHaptic(HapticStyle.REJECT)
+                scope.launch {
+                    try { HeartApi.call("/recordings/" + record.getString("id"), "DELETE"); confirmDelete = null; loadRecordings() }
+                    catch (error: Exception) { message = error.friendly() }
+                }
+            }) { Text("Delete", color = HeartColors.coralInk) } },
+            dismissButton = { TextButton(onClick = { hapticView.performHaptic(HapticStyle.LIGHT); confirmDelete = null }) { Text("Keep recording") } }) }
+        importPreview?.let { data -> AlertDialog(
+            onDismissRequest = ::discardImport,
+            shape = RoundedCornerShape(20.dp),
             title = { Text("Review your import") }, text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("${data.getInt("count")} validated readings")
-                Text(data.getString("start_at") + " to " + data.getString("end_at"))
-                Text("Source: " + data.getString("source_type"))
-            } }, confirmButton = { TextButton(enabled = !working, onClick = { scope.launch {
+                Text(data.getString("start_at") + " to " + data.getString("end_at"), color = HeartColors.muted)
+                Text("Source: " + data.getString("source_type"), color = HeartColors.muted)
+            } }, confirmButton = { TextButton(enabled = !working, onClick = { hapticView.performHaptic(HapticStyle.CONFIRM); scope.launch {
                 working = true
                 try {
                     if (previewMode) { message = "Design preview: no recording was saved."; importPreview = null }
@@ -444,34 +529,42 @@ class MainActivity : ComponentActivity() {
         var notice by remember { mutableStateOf("") }
         BackHandler(onBack = onDismiss)
         LazyColumn(Modifier.fillMaxSize().background(HeartColors.bg).statusBarsPadding().navigationBarsPadding().imePadding(),
-            contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 HeartMark(); Spacer(Modifier.width(10.dp)); Text("HeaRt", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 ThemeToggle(darkTheme, onToggleTheme)
-                IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, "Close account") }
+                IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, "Close account", tint = HeartColors.muted) }
             } }
-            item { Surface(color = HeartColors.surface2, shape = RoundedCornerShape(16.dp)) {
-                Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(if (register) "Closer to your heart." else "Welcome back.", style = MaterialTheme.typography.headlineMedium)
+            item { Spacer(Modifier.height(8.dp)) }
+            item { Surface(color = HeartColors.surface2, shape = RoundedCornerShape(18.dp)) {
+                Row(Modifier.fillMaxWidth().padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(if (register) "Closer to your heart" else "Welcome back", style = MaterialTheme.typography.headlineMedium)
                         Text(if (register) "One account for your recordings." else "Pick up where you left off.",
                             style = MaterialTheme.typography.bodyMedium, color = HeartColors.muted)
                     }
-                    HeartArtwork(false, 72, Modifier.size(100.dp))
+                    Spacer(Modifier.width(16.dp))
+                    HeartArtwork(false, 72, Modifier.size(80.dp))
                 }
             } }
-            item { Text(if (register) "Create an account" else "Sign in", style = MaterialTheme.typography.titleLarge) }
-            if (notice.isNotEmpty()) item { Text(notice, color = HeartColors.accentInk) }
+            item { Spacer(Modifier.height(4.dp)) }
+            item { Text(if (register) "Create an account" else "Sign in", style = MaterialTheme.typography.titleMedium) }
+            if (notice.isNotEmpty()) item { Surface(color = HeartColors.surface2, shape = RoundedCornerShape(10.dp)) {
+                Text(notice, Modifier.padding(12.dp), color = HeartColors.accent, style = MaterialTheme.typography.bodySmall)
+            } }
             item { OutlinedTextField(email, { email = it }, label = { Text("Email address") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth(), enabled = !busy) }
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                modifier = Modifier.fillMaxWidth(), enabled = !busy, shape = RoundedCornerShape(10.dp)) }
             item { OutlinedTextField(password, { password = it }, label = { Text("Password") }, singleLine = true,
                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = { IconButton(onClick = { showPassword = !showPassword }) {
                     Icon(if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                        if (showPassword) "Hide password" else "Show password")
+                        if (showPassword) "Hide password" else "Show password", tint = HeartColors.muted)
                 } }, supportingText = { if (register) Text("Between 12 and 128 characters") },
-                modifier = Modifier.fillMaxWidth(), enabled = !busy) }
-            if (error.isNotEmpty()) item { Text(error, color = HeartColors.coralInk) }
+                modifier = Modifier.fillMaxWidth(), enabled = !busy, shape = RoundedCornerShape(10.dp)) }
+            if (error.isNotEmpty()) item { Surface(color = Color(0xFFFFF0EE), shape = RoundedCornerShape(10.dp)) {
+                Text(error, Modifier.padding(12.dp), color = HeartColors.coralInk, style = MaterialTheme.typography.bodySmall)
+            } }
             item { HeartButton(if (register) "Create account" else "Sign in", {
                 error = ""; notice = ""
                 if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) error = "Enter a valid email address."
@@ -499,11 +592,13 @@ class MainActivity : ComponentActivity() {
             } }
             item { Hairline() }
             item { Text("You can view your heart rate without an account. Sign in to save or import recordings.",
-                style = MaterialTheme.typography.bodyMedium, color = HeartColors.muted) }
-            item { OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Continue without an account") } }
-            item { TextButton(onClick = { showServer = !showServer }) { Text("Server settings") } }
+                style = MaterialTheme.typography.bodySmall, color = HeartColors.muted) }
+            item { OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(12.dp)) { Text("Continue without an account") } }
+            item { TextButton(onClick = { showServer = !showServer }) { Text("Server settings", color = HeartColors.dim) } }
             if (showServer) item { OutlinedTextField(server, { server = it }, label = { Text("API server address") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth(), enabled = !busy) }
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth(),
+                enabled = !busy, shape = RoundedCornerShape(10.dp)) }
         }
     }
 
